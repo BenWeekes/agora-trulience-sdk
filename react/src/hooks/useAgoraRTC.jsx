@@ -66,22 +66,13 @@ export function useAgoraRTC({
         logger.log("✅ Audio stream set for avatar");
       } else if (mediaType === "video" && trulienceAvatarRef.current) {
 
-        logger.log("📹 Setting up video stream for avatar");
-        
-
-        
-        // Directly use the video track with the avatar
-        const avatarObj = trulienceAvatarRef.current?.getTrulienceObject();
-
+        // The avatar's VBA background video is now sourced by the Trulience SDK
+        // itself (it fetches its own Agora creds and subscribes to Trulience's
+        // VBA media server). We must NOT feed a video track via
+        // initRTCVideoTrack here — doing so sets AgoraConfig-style external
+        // control that stops the SDK from driving its own VBA video.
         setTimeout(() => updateConnectionState(ConnectionState.AGORA_VIDEO_STREAM_READY), 1000)
-        if (avatarObj) {
-          avatarObj.initRTCVideoTrack(user.videoTrack);
-  
-          logger.log("✅ Video stream set for avatar");
-        } else {
-  
-          logger.warn("⚠️ Avatar object not available for video stream");
-        }
+        logger.log("📹 Remote video received — avatar video is handled by the Trulience SDK, not fed manually");
       }
     }); 
   

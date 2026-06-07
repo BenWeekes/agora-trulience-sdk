@@ -42,7 +42,10 @@ export const AvatarView = ({
           backgroundColor="transparent"
           autoConnect={false}
           envParams={{
-            useAgoraVideo: true, // To get agora controller endpoint
+            // Let the Trulience SDK fetch its own VBA Agora credentials and
+            // subscribe to its VBA media server (matches the Trulience
+            // reference client, which runs VBA avatars with useAgoraVideo:false).
+            useAgoraVideo: false,
           }}
         />
       </div>

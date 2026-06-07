@@ -59,7 +59,6 @@ function App() {
     setAgoraConfig,
     trulienceConfig,
     derivedChannelName,
-    controllerEndpoint,
     setControllerEndpoint
   } = useAppConfig();
 
@@ -133,7 +132,6 @@ function App() {
     resetAvatarToDefault,
     trulienceAvatarRef,
     connectAvatar,
-    setAvatarParams,
     disconnectAvatar,
     isSpeakerMuted,
     toggleSpeaker
@@ -262,19 +260,14 @@ function App() {
       }
       logger.log("connect Agent Endpoint with connect=false", agentResult)
       updateConnectionState(ConnectionState.AGENT_READY)
-      const controller = agentResult.controllerEndpoint ?? controllerEndpoint
-      if(controller) {
-        setAvatarParams({
-          AgoraConfig: {
-            Enable: true,
-            Channel: derivedChannelName,
-            Controller: controller,
-            Token:  agentResult.agentVideo.token,
-            SERVER_ID: agentResult.agentVideo.uid,
-            CLIENT_ID: agentResult.uid ?? null
-          }
-        })
-      }
+      // NOTE: We intentionally do NOT pass an `AgoraConfig` to the avatar here.
+      // Passing `AgoraConfig.Enable` makes the Trulience SDK's `initAgoraAuth`
+      // early-return, so it never fetches its own VBA video credentials nor
+      // joins Trulience's VBA media server (wvc-*.trulience.com) — the avatar
+      // then stalls at ~94% load and the session times out. Letting the SDK
+      // drive its own Agora video (the reference-client behaviour) is what the
+      // new SDK expects. The agent audio is still fed to the avatar via
+      // setMediaStream (see useAgoraRTC) for lip-sync.
       updateConnectionState(ConnectionState.APP_READY_TO_CONNECT)
       
     } catch (error) {
@@ -305,7 +298,7 @@ function App() {
 
     // connect trulience avatar
     connectAvatar()
-    
+
     // connect Agora
     const result = await agoraConnection.connectToAgora()
     if(!result) {

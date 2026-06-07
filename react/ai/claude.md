@@ -1,5 +1,10 @@
 # Agora-Trulience SDK - Codebase Documentation
 
+> See the repo-root `AGENTS.md` and the progressive-disclosure docs under
+> `docs/ai/` for AI-agent instructions, git conventions, and the full
+> three-level (L0/L1/L2) documentation. This file remains the React-specific
+> quick reference.
+
 ## Project Overview
 A React application integrating Agora RTC (Real-Time Communication) with Trulience Avatar SDK for real-time audio streaming with 3D avatar visualization.
 

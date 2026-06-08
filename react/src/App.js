@@ -156,6 +156,26 @@ function App() {
       "avatar-streaming": (eventData) => {
         if(eventData.ready) {
           updateConnectionState(ConnectionState.AVATAR_STREAM_READY)
+
+          // The Trulience SDK mutes the speaker on load as a blanket autoplay
+          // guard. But the avatar only streams after the user pressed Connect
+          // (a user gesture), so autoplay-with-sound is normally allowed here.
+          // Un-mute only when autoplay is actually available; otherwise leave it
+          // muted and let the user's speaker tap (a fresh gesture) unlock it.
+          const avatarObj = trulienceAvatarRef.current?.getTrulienceObject();
+          if (avatarObj) {
+            const policy = navigator.getAutoplayPolicy?.("mediaelement");
+            const audioCtx = avatarObj.getAudioContext?.();
+            const autoplayAllowed = policy
+              ? policy !== "disallowed"
+              : audioCtx?.state === "running";
+            if (autoplayAllowed) {
+              logger.log("🔊 Autoplay allowed — enabling avatar speaker");
+              avatarObj.setSpeakerEnabled(true);
+            } else {
+              logger.log("🔇 Autoplay blocked — leaving speaker muted until user gesture");
+            }
+          }
         }
       }
     }

@@ -30,8 +30,10 @@ Connection state is a single object with five subsystem slices, updated by
 ## Normal-mode connect (orchestrated by `useAgoraConnection`)
 
 1. App finishes loading → `APP_LOADED`; preloader hidden.
-2. Once a channel + avatar are known, the avatar **preloads** with the agent
-   token (`setAvatarParams`).
+2. Once a channel + avatar are known, `preloadAvatarWithAgentToken()` fetches the
+   agent token (`callAgentEndpoint(false)`). It **does not** hand an `AgoraConfig`
+   to the avatar — the Trulience SDK drives its own VBA avatar video (see
+   [07_gotchas](../07_gotchas.md#trulience-avatar-vba-video--speaker)).
 3. User clicks connect → `connectToAgora()`.
 4. `callAgentEndpoint(shouldConnectAgent, silentMode)` GETs the agent endpoint →
    token, uid (and video tokens); tracks `agent_id`.

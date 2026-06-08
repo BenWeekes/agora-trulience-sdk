@@ -31,6 +31,29 @@
 - **Service workers are unregistered on startup** (`index.js`) to avoid stale
   asset caching.
 
+## Trulience avatar (VBA video & speaker)
+
+- **Let the SDK drive the VBA video — don't hand it an `AgoraConfig` and don't
+  feed `initRTCVideoTrack`.** The Trulience SDK (build 1.0.188+) loads the VBA
+  avatar video itself: `initAgoraAuth` fetches its own Agora credentials and joins
+  Trulience's VBA media server (`wvc-*.trulience.com`). Calling
+  `setAvatarParams({ AgoraConfig: { Enable: true … } })` trips the SDK guard
+  `if (avatarParams.AgoraConfig?.Enable) return`, so that pipeline never starts —
+  the avatar stalls at **~94 % load**, the session times out, and the
+  `media-disconnected` event hangs up the call. `AvatarView` sets
+  `envParams.useAgoraVideo: false` (the avatar's own config enables VBA). The app
+  still feeds the **agent audio** to the avatar via `setMediaStream` for lip-sync;
+  it must **not** also feed the video.
+- **Speaker is muted on load by design (autoplay safety).** For realtime avatars
+  the SDK emits `speaker-update(false)` during load — `useTrulienceAvatarManager`
+  mirrors that into `isSpeakerMuted`, so the button shows muted. `App.js`
+  re-enables it on the `avatar-streaming` event **only when autoplay is actually
+  available** (`navigator.getAutoplayPolicy("mediaelement")` / `AudioContext.state`),
+  via `getTrulienceObject().setSpeakerEnabled(true)`. Note the
+  `@trulience/react-sdk` wrapper's `setMediaStream(stream)` **drops** the
+  `{ speakerEnabled }` option, so speaker control must go through the underlying
+  trulience object, not the React ref.
+
 ## Chat / messaging
 
 - **Always sanitize before display.** Raw `<trl-*>` tags will leak into the chat

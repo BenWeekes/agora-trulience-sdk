@@ -12,7 +12,7 @@
 | Language      | React 19 (JS) · Swift (SwiftUI/WKWebView) · Kotlin (Compose/WebView) |
 | Deploy Target | Web: Node/Express + PM2 (port 3040); native apps embed the web build |
 | Owner         | BenWeekes (maintainer)                                         |
-| Last Reviewed | 2026-06-07                                                     |
+| Last Reviewed | 2026-06-08                                                     |
 
 ## L1 — Summaries
 

@@ -37,6 +37,8 @@ export const getParamsFromUrl = () => {
     const purechatParam = urlParams.get("purechat");
     const skinParam = urlParams.get("skin");
     const ringtone = urlParams.get("ringtone");
+    const autoconnectParam = urlParams.get("autoconnect");
+    const kioskParam = urlParams.get("kiosk");
     
     // Add new content parameters
     const contentTypeParam = urlParams.get("contentType");
@@ -134,7 +136,9 @@ export const getParamsFromUrl = () => {
       avatarOverlayBottom,
       avatarOverlayRight,
       endpoint: endpointParam || null,
-      ringtone: ringtone !== "false"
+      ringtone: ringtone !== "false",
+      autoconnect: autoconnectParam === "true" || autoconnectParam === "1",
+      kiosk: kioskParam === "true" || kioskParam === "1"
     };
   }
   return {
@@ -152,6 +156,8 @@ export const getParamsFromUrl = () => {
     contentType: null,
     contentURL: null,
     contentALT: null,
-    endpoint: null
+    endpoint: null,
+    autoconnect: false,
+    kiosk: false
   };
 };

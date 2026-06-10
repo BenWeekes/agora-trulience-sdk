@@ -18,18 +18,30 @@ export const AvatarView = ({
   children,
   isFullscreen,
   toggleFullscreen,
+  isKiosk = false,
   toast, // Add toast prop here
   isPureChatMode = false,
 }) => {
+  // In kiosk mode, clicking the avatar itself toggles fullscreen (the control
+  // buttons are siblings of this div, so they don't trigger it).
+  const avatarClickToggle = isKiosk && isAppConnected ? toggleFullscreen : undefined;
   return (
-    <div className={`avatar-container ${isFullscreen ? "fullscreen" : ""}`}>
-      {/* Fullscreen toggle button - hidden when not connected */}
-      {isAppConnected && (
+    <div
+      className={`avatar-container ${isFullscreen ? "fullscreen" : ""} ${
+        isKiosk ? "kiosk" : ""
+      } ${isKiosk && isFullscreen ? "kiosk-fullscreen" : ""}`}
+    >
+      {/* Fullscreen toggle button - hidden when not connected, and hidden in
+          kiosk mode (clicking the avatar toggles fullscreen instead) */}
+      {isAppConnected && !isKiosk && (
         <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} />
       )}
 
       {/* Trulience Avatar - hidden when not connected or in purechat mode without connection */}
-      <div className={`trulience-avatar ${(!isAppConnected || (isPureChatMode && !isAppConnected)) ? "hidden" : ""}`}>
+      <div
+        className={`trulience-avatar ${(!isAppConnected || (isPureChatMode && !isAppConnected)) ? "hidden" : ""}`}
+        onClick={avatarClickToggle}
+      >
         <TrulienceAvatar
           key={trulienceConfig.avatarId}
           url={trulienceConfig.trulienceSDK}
@@ -62,8 +74,8 @@ export const AvatarView = ({
         </div>
       )}
 
-      {/* Render children */}
-      {children}
+      {/* Render children (control buttons) — hidden in kiosk fullscreen */}
+      {!(isKiosk && isFullscreen) && children}
       <div id="floating-input"></div>
     </div>
   );

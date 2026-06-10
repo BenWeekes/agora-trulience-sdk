@@ -328,6 +328,30 @@ function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agoraConnection, urlParams.contentType, connectionState.agent.ready]);
 
+  // Auto-connect normal mode when ?autoconnect=true (mirrors the purechat
+  // auto-connect). NOTE: with no user gesture the browser blocks autoplay, so
+  // the avatar audio stays muted until the first interaction (mic publish may
+  // also need a gesture); the speaker un-mutes once autoplay is allowed.
+  const autoConnectAttempted = useRef(false);
+  useEffect(() => {
+    // Gate on app.readyToConnect (set after the avatar is ready and the agent
+    // token is fetched) — the same point a user could click Connect. Firing on
+    // app.loaded is too early: the avatar object isn't ready, so connectGateway
+    // would be skipped.
+    const shouldAutoConnect =
+      connectionState.app.readyToConnect &&
+      urlParams.autoconnect &&
+      !isPureChatMode &&
+      !isConnectInitiated &&
+      !autoConnectAttempted.current;
+
+    if (shouldAutoConnect) {
+      logger.log("Auto-connecting (autoconnect=true)");
+      autoConnectAttempted.current = true;
+      connectAgoraTrulience();
+    }
+  }, [connectionState.app.readyToConnect, urlParams.autoconnect, isPureChatMode, isConnectInitiated, connectAgoraTrulience]);
+
   // Connect Function for purechat mode
   // eslint-disable-next-line no-unused-vars
   const connectPureChat = useCallback(async () => {
@@ -479,6 +503,7 @@ function App() {
                 eventCallbacks={avatarEventHandlers}
                 isFullscreen={isFullscreen}
                 toggleFullscreen={toggleFullscreen}
+                isKiosk={urlParams.kiosk}
                 toast={toast.visible ? toast : null}
                 isPureChatMode={isPureChatMode}
               >

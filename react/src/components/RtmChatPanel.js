@@ -921,6 +921,13 @@ export const RtmChatPanel = ({
       : "No messages";
   };
 
+  // Kiosk fullscreen: hide all chat UI (messages + floating input) for a clean,
+  // black, avatar-only view. RTM connection/logic lives in hooks, so hiding the
+  // panel UI here is safe.
+  if (urlParams?.kiosk && isFullscreen) {
+    return null;
+  }
+
   return (
     <div className={`rtm-container  ${isFullscreen ? "hidden": ""}`} >
       <div className="rtm-messages">

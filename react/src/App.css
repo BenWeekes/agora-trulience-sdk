@@ -274,6 +274,16 @@ body {
   border-radius: 0;
 }
 
+/* Kiosk mode: clicking the avatar toggles fullscreen */
+.avatar-container.kiosk .trulience-avatar {
+  cursor: pointer;
+}
+
+/* Kiosk fullscreen: completely black background, no chrome */
+.avatar-container.kiosk-fullscreen {
+  background-color: #000 !important;
+}
+
 /* Standard size for all control buttons */
 .fullscreen-button,
 .mic-toggle,

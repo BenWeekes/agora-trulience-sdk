@@ -1,0 +1,16 @@
+/* Casino layout overrides (imported last so they win).
+
+   Desktop == landscape window: video takes the full width and the chat is hidden
+   (it was giving away the dealer's next line). To see the chat, narrow the window
+   until it is taller than wide (portrait) — the app's existing portrait layout then
+   shows the chat below the video, same as mobile. */
+@media (orientation: landscape) {
+  .content-wrapper .rtm-container { display: none !important; }
+  .content-wrapper .left-section { width: 100% !important; }
+}
+
+/* The video column stacks the avatar (fills) and the player bar (below it). */
+.left-section { flex-direction: column; }
+
+/* Dark app ground so letterboxing around the avatar reads as casino, not white. */
+html, body, #root, .app-container { background: #07120d; }

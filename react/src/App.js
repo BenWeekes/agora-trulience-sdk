@@ -15,6 +15,7 @@ import ContentViewer from "./components/ContentView";
 import { ControlButtons } from "./components/ControlButtons";
 import { RtmChatPanel } from "./components/RtmChatPanel";
 import { PlayerBar } from "./components/PlayerBar";
+import "./casino.css";
 import { Toast, useToast } from "./components/Toast";
 import { useAgoraConnection } from "./hooks/useAgoraConnection";
 import { useAppConfig } from "./hooks/useAppConfig";
@@ -68,7 +69,39 @@ function App() {
 
   // Baccarat player-bar state, fed by the dealer bot's baccarat.balance RTM messages.
   const [balanceInfo, setBalanceInfo] = useState(null);
-  const handleBaccaratBalance = useCallback((b) => setBalanceInfo(b), []);
+
+  // Reveal coordination. A deal (baccarat.balance) ARMS a pending reveal; the
+  // avatar:content-changed event fires it the moment the deal clip finishes turning
+  // the cards (content leaves 'deal' -> back to idle 'speech'), with a timer as a
+  // safety net if the event never arrives. sendRevealRef is wired once the agora
+  // connection exists (below).
+  const revealStateRef = useRef({ pending: false, clipSeen: false, sent: true, timer: null });
+  const sendRevealRef = useRef(null);
+  const fireReveal = useCallback(() => {
+    const st = revealStateRef.current;
+    if (st.sent) return;
+    st.sent = true; st.pending = false; st.clipSeen = false;
+    if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+    try { sendRevealRef.current && sendRevealRef.current(); } catch (e) { logger.error("fireReveal", e); }
+  }, []);
+  const onContentChanged = useCallback((evt = {}) => {
+    const content = evt && evt.content !== undefined ? evt.content : evt;
+    const c = Array.isArray(content) ? content.join(",") : content;
+    logger.log("[baccarat] content-changed:", c);
+    const st = revealStateRef.current;
+    if (typeof c === "string" && c.toLowerCase().includes("deal")) { st.clipSeen = true; return; }
+    if (st.pending && st.clipSeen && !st.sent) fireReveal();
+  }, [fireReveal]);
+  const handleBaccaratBalance = useCallback((b) => {
+    setBalanceInfo(b);
+    if (b && !b.reset) {
+      const st = revealStateRef.current;
+      st.pending = true; st.clipSeen = false; st.sent = false;
+      if (st.timer) clearTimeout(st.timer);
+      const ms = Number(urlParams?.revealMs) || 24000; // safety net only
+      st.timer = setTimeout(() => fireReveal(), ms);
+    }
+  }, [fireReveal, urlParams]);
 
   // Get the skin type (default to whatsapp)
   const skinType = urlParams.skin || "whatsapp";
@@ -148,6 +181,11 @@ function App() {
       "auth-success": (data) => {
         setControllerEndpoint(data.agoraDetails?.controllerEndpoint)
       },
+      // Baccarat reveal trigger — registered under a few candidate keys since the
+      // SDK's exact event name may vary; whichever fires drives onContentChanged.
+      "avatar:content-changed": onContentChanged,
+      "content-changed": onContentChanged,
+      "avatar-content-changed": onContentChanged,
       "avatar-status-update": (data) => {
         agoraConnection.handleContinueParamOnAvatarStatus(data)
       },
@@ -202,6 +240,15 @@ function App() {
     connectionState,
     hangup: handleHangup
   });
+
+  // Wire the reveal sender now that the RTM connection exists. Sends "[reveal]" to
+  // the agent (skipHistory) so the dealer announces the result. Kept in a ref so the
+  // Trulience event handler and the safety-net timer can both call it.
+  sendRevealRef.current = () => {
+    const send = agoraConnection.getDirectSendRtmMessage && agoraConnection.getDirectSendRtmMessage();
+    if (send) { logger.log("[baccarat] sending [reveal]"); send("[reveal]", true); }
+    else logger.warn("[baccarat] reveal skipped — no direct RTM send available yet");
+  };
 
   
   // Manage content display state and related data
@@ -444,12 +491,13 @@ function App() {
         <div
           id="main-section"
           className={`left-section`}
-          style={{ ...leftSectionStyle, position: "relative" }}
+          style={{ ...leftSectionStyle, flexDirection: "column", alignItems: "stretch" }}
         >
-          <div 
-            id="main-video-container" 
-            style={{ 
-              height: "100%",
+          <div
+            id="main-video-container"
+            style={{
+              flex: "1 1 auto",
+              minHeight: 0,
               width: "100%",
               display: "flex",
               justifyContent: "center",
@@ -529,12 +577,8 @@ function App() {
             </div>
           </div>
 
-          {/* Casino player bar — pinned to the bottom of the video column */}
-          {isAppConnected && !isPureChatMode && (
-            <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20 }}>
-              <PlayerBar info={balanceInfo} />
-            </div>
-          )}
+          {/* Casino player bar — stacked BELOW the video (never overlapping it) */}
+          {isAppConnected && !isPureChatMode && <PlayerBar info={balanceInfo} />}
         </div>
 
         {/* RTM Chat Panel - always visible unless in fullscreen mode */}

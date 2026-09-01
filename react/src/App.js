@@ -14,6 +14,7 @@ import { AvatarView } from "./components/AvatarView";
 import ContentViewer from "./components/ContentView";
 import { ControlButtons } from "./components/ControlButtons";
 import { RtmChatPanel } from "./components/RtmChatPanel";
+import { PlayerBar } from "./components/PlayerBar";
 import { Toast, useToast } from "./components/Toast";
 import { useAgoraConnection } from "./hooks/useAgoraConnection";
 import { useAppConfig } from "./hooks/useAppConfig";
@@ -64,6 +65,10 @@ function App() {
 
   // Check if we're in purechat mode
   const isPureChatMode = urlParams.purechat === true;
+
+  // Baccarat player-bar state, fed by the dealer bot's baccarat.balance RTM messages.
+  const [balanceInfo, setBalanceInfo] = useState(null);
+  const handleBaccaratBalance = useCallback((b) => setBalanceInfo(b), []);
 
   // Get the skin type (default to whatsapp)
   const skinType = urlParams.skin || "whatsapp";
@@ -439,7 +444,7 @@ function App() {
         <div
           id="main-section"
           className={`left-section`}
-          style={leftSectionStyle}
+          style={{ ...leftSectionStyle, position: "relative" }}
         >
           <div 
             id="main-video-container" 
@@ -523,10 +528,18 @@ function App() {
             </div>
             </div>
           </div>
+
+          {/* Casino player bar — pinned to the bottom of the video column */}
+          {isAppConnected && !isPureChatMode && (
+            <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20 }}>
+              <PlayerBar info={balanceInfo} />
+            </div>
+          )}
         </div>
 
         {/* RTM Chat Panel - always visible unless in fullscreen mode */}
         <RtmChatPanel
+          onBaccaratBalance={handleBaccaratBalance}
           rtmClient={agoraConnection.rtmClient}
           rtmMessages={agoraConnection.rtmMessages}
           rtmJoined={connectionState.rtm.connected}

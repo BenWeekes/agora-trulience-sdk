@@ -192,7 +192,7 @@ export function useAgoraConnection({
       // Extract and save agent_id from response regardless of status code
       try {
         if (data.agent_response && data.agent_response.response) {
-          const responseObj = JSON.parse(data.agent_response.response);
+          const responseObj = (typeof data.agent_response.response === "string" ? JSON.parse(data.agent_response.response) : data.agent_response.response);
           if (responseObj.agent_id) {
             setAgentId(responseObj.agent_id);
             logger.log("Agent ID:", responseObj.agent_id);
@@ -224,7 +224,7 @@ export function useAgoraConnection({
         let errorReason = "Unknown error";
         try {
           if (data.agent_response && data.agent_response.response) {
-            const responseObj = JSON.parse(data.agent_response.response);
+            const responseObj = (typeof data.agent_response.response === "string" ? JSON.parse(data.agent_response.response) : data.agent_response.response);
             errorReason = responseObj.reason || responseObj.detail || "Unknown error";
           }
         } catch (e) {
@@ -301,7 +301,7 @@ export function useAgoraConnection({
           let errorReason = "Unknown error";
           try {
             if (data.agent_response && data.agent_response.response) {
-              const responseObj = JSON.parse(data.agent_response.response);
+              const responseObj = (typeof data.agent_response.response === "string" ? JSON.parse(data.agent_response.response) : data.agent_response.response);
               errorReason = responseObj.reason || responseObj.detail || "Unknown error";
             }
           } catch (e) {

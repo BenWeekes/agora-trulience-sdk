@@ -62,7 +62,7 @@ const ConnectScreen = ({
         )}
 
         <img
-          src={`${process.env.REACT_APP_TRULIENCE_PROFILE_BASE}/${avatarId}/profile.jpg`}
+          src={process.env.REACT_APP_PROFILE_IMAGE || `${process.env.REACT_APP_TRULIENCE_PROFILE_BASE}/${avatarId}/profile.jpg`}
           alt="Avatar Profile"
           className="avatar-profile-image"
           onError={(e) => {

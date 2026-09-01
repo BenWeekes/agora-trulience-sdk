@@ -90,6 +90,7 @@ export const RtmChatPanel = ({
   const getAvatarProfileUrl = useCallback((userId) => {
     // Only return avatar URL for agent messages (userId === '0' or similar)
     if (userId === '0' || userId === 0 || (typeof userId === 'string' && userId.toLowerCase().includes('agent'))) {
+      if (process.env.REACT_APP_PROFILE_IMAGE) return process.env.REACT_APP_PROFILE_IMAGE;
       const avatarId = urlParams?.avatarId || process.env.REACT_APP_TRULIENCE_AVATAR_ID;
       if (avatarId) {
         return `${process.env.REACT_APP_TRULIENCE_PROFILE_BASE}/${avatarId}/profile.jpg`;

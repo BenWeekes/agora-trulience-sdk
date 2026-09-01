@@ -77,6 +77,7 @@ function App() {
   // connection exists (below).
   const revealStateRef = useRef({ pending: false, clipSeen: false, sent: true, timer: null });
   const sendRevealRef = useRef(null);
+  const contentAttachedRef = useRef(false);
   const fireReveal = useCallback(() => {
     const st = revealStateRef.current;
     if (st.sent) return;
@@ -217,6 +218,24 @@ function App() {
               avatarObj.setSpeakerEnabled(true);
             } else {
               logger.log("🔇 Autoplay blocked — leaving speaker muted until user gesture");
+            }
+
+            // Attach the reveal trigger DIRECTLY on the Trulience object (the
+            // documented `trulience.on('avatar:content-changed')` path). The
+            // eventCallbacks prop did not deliver it, so do it here. We also log the
+            // full event so the console tells us the exact name/payload the staging
+            // SDK actually emits, in case it differs.
+            if (!contentAttachedRef.current && typeof avatarObj.on === "function") {
+              contentAttachedRef.current = true;
+              ["avatar:content-changed", "content-changed", "media:content-changed"].forEach((evt) => {
+                try {
+                  avatarObj.on(evt, (payload) => {
+                    logger.log(`[baccarat] SDK event ${evt}:`, payload);
+                    onContentChanged(payload);
+                  });
+                } catch (e) { logger.warn(`[baccarat] could not attach ${evt}`, e); }
+              });
+              logger.log("[baccarat] attached content-changed listeners on Trulience object");
             }
           }
         }

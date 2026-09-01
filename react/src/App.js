@@ -85,7 +85,6 @@ function App() {
   const maybeReveal = useCallback((seq, source) => {
     const st = revealRef.current;
     if (seq !== st.armedSeq) return;                  // stale / already consumed
-    if (source === "content" && !st.clipSeen) return; // deal clip not seen yet
     st.armedSeq = -1;
     if (st.timer) { clearTimeout(st.timer); st.timer = null; }
     logger.warn("[baccarat] firing reveal via", source);
@@ -94,11 +93,21 @@ function App() {
   const onContentChanged = useCallback((evt) => {
     const content = evt && evt.content !== undefined ? evt.content : evt;
     const c = Array.isArray(content) ? content.join(",") : content;
-    logger.warn("[baccarat] content-changed:", c);
+    const cl = typeof c === "string" ? c.toLowerCase() : "";
     const st = revealRef.current;
-    if (typeof c === "string" && c.toLowerCase().includes("deal")) { st.clipSeen = true; return; }
-    maybeReveal(st.armedSeq, "content");
-  }, [maybeReveal]);
+    logger.warn("[baccarat] content-changed:", c, "armed:", st.armedSeq !== -1, "clipSeen:", st.clipSeen);
+    // Deal clip started -> remember it so the return to idle triggers the reveal.
+    if (cl.includes("deal") || cl.includes("card")) { st.clipSeen = true; return; }
+    // Any non-deal content while a deal is armed: fire the reveal if we saw the deal
+    // clip, OR enough time has passed since the deal that the clip must have finished
+    // (covers a clip whose content tag is not literally "deal").
+    if (st.armedSeq !== -1) {
+      const elapsed = Date.now() - st.lastAt;
+      if (st.clipSeen || elapsed >= (Number(urlParams?.revealMinMs) || 6000)) {
+        maybeReveal(st.armedSeq, `content:${c}`);
+      }
+    }
+  }, [maybeReveal, urlParams]);
   const handleBaccaratBalance = useCallback((b) => {
     setBalanceInfo(b);
     if (!b || b.reset) return;

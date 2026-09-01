@@ -29,6 +29,20 @@ import useKeyboardAwareAvatarPosition from "./hooks/useKeyboardAwareAvatarPositi
 import logger from "./utils/logger";
 
 
+// Diagnostics beacon — POST reveal/content-changed events to the MCP server so they
+// can be read server-side (the browser console is too noisy to copy). Fire-and-forget.
+const BACCARAT_BEACON = "https://convoai-demo.agora.io/baccarat-mcp/clientlog";
+function bbeacon(obj) {
+  try {
+    fetch(BACCARAT_BEACON, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(obj),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (e) { /* ignore */ }
+}
+
 function App() {
   const [connectionState, updateConnectionState] = useReducer(connectionReducer, initialConnectionState)
   const isConnectInitiated = connectionState.app.connectInitiated;
@@ -88,6 +102,7 @@ function App() {
     st.armedSeq = -1;
     if (st.timer) { clearTimeout(st.timer); st.timer = null; }
     logger.warn("[baccarat] firing reveal via", source);
+    bbeacon({ kind: "reveal", source });
     try { sendRevealRef.current && sendRevealRef.current(); } catch (e) { logger.warn("[baccarat] reveal err", e); }
   }, []);
   const onContentChanged = useCallback((evt) => {
@@ -96,6 +111,7 @@ function App() {
     const cl = typeof c === "string" ? c.toLowerCase() : "";
     const st = revealRef.current;
     logger.warn("[baccarat] content-changed:", c, "armed:", st.armedSeq !== -1, "clipSeen:", st.clipSeen);
+    bbeacon({ kind: "content-changed", content: c, armed: st.armedSeq !== -1, clipSeen: st.clipSeen });
     // Deal clip started -> remember it so the return to idle triggers the reveal.
     if (cl.includes("deal") || cl.includes("card")) { st.clipSeen = true; return; }
     // Any non-deal content while a deal is armed: fire the reveal if we saw the deal
@@ -118,6 +134,7 @@ function App() {
     st.lastSig = sig; st.lastAt = now;
     const seq = ++st.seq;
     st.armedSeq = seq; st.clipSeen = false;
+    bbeacon({ kind: "deal-armed", seq, winner: b.winner, delta: b.delta, balance: b.balance });
     if (st.timer) clearTimeout(st.timer);
     const ms = Number(urlParams?.revealMs) || 22000;  // fallback if event never fires
     st.timer = setTimeout(() => maybeReveal(seq, "timer"), ms);
@@ -131,6 +148,7 @@ function App() {
       } catch (e) { logger.warn(`[baccarat] attach ${evt} failed`, e); }
     });
     logger.warn("[baccarat] attached content-changed listeners on Trulience object");
+    bbeacon({ kind: "attached" });
   }, [onContentChanged]);
 
   // Get the skin type (default to whatsapp)

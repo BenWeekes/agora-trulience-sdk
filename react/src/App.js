@@ -75,34 +75,54 @@ function App() {
   // the cards (content leaves 'deal' -> back to idle 'speech'), with a timer as a
   // safety net if the event never arrives. sendRevealRef is wired once the agora
   // connection exists (below).
-  const revealStateRef = useRef({ pending: false, clipSeen: false, sent: true, timer: null });
   const sendRevealRef = useRef(null);
   const contentAttachedRef = useRef(false);
-  const fireReveal = useCallback(() => {
-    const st = revealStateRef.current;
-    if (st.sent) return;
-    st.sent = true; st.pending = false; st.clipSeen = false;
+  // One reveal per deal. Each non-duplicate baccarat.balance ARMS a seq; whichever
+  // fires first — the avatar:content-changed event (deal clip -> idle) or the timer
+  // fallback — consumes it. Duplicate RTM deliveries (seen in the console) are
+  // ignored by signature+time so they can't arm extra reveals.
+  const revealRef = useRef({ seq: 0, armedSeq: -1, clipSeen: false, lastSig: "", lastAt: 0, timer: null });
+  const maybeReveal = useCallback((seq, source) => {
+    const st = revealRef.current;
+    if (seq !== st.armedSeq) return;                  // stale / already consumed
+    if (source === "content" && !st.clipSeen) return; // deal clip not seen yet
+    st.armedSeq = -1;
     if (st.timer) { clearTimeout(st.timer); st.timer = null; }
-    try { sendRevealRef.current && sendRevealRef.current(); } catch (e) { logger.error("fireReveal", e); }
+    logger.warn("[baccarat] firing reveal via", source);
+    try { sendRevealRef.current && sendRevealRef.current(); } catch (e) { logger.warn("[baccarat] reveal err", e); }
   }, []);
-  const onContentChanged = useCallback((evt = {}) => {
+  const onContentChanged = useCallback((evt) => {
     const content = evt && evt.content !== undefined ? evt.content : evt;
     const c = Array.isArray(content) ? content.join(",") : content;
-    logger.log("[baccarat] content-changed:", c);
-    const st = revealStateRef.current;
+    logger.warn("[baccarat] content-changed:", c);
+    const st = revealRef.current;
     if (typeof c === "string" && c.toLowerCase().includes("deal")) { st.clipSeen = true; return; }
-    if (st.pending && st.clipSeen && !st.sent) fireReveal();
-  }, [fireReveal]);
+    maybeReveal(st.armedSeq, "content");
+  }, [maybeReveal]);
   const handleBaccaratBalance = useCallback((b) => {
     setBalanceInfo(b);
-    if (b && !b.reset) {
-      const st = revealStateRef.current;
-      st.pending = true; st.clipSeen = false; st.sent = false;
-      if (st.timer) clearTimeout(st.timer);
-      const ms = Number(urlParams?.revealMs) || 24000; // safety net only
-      st.timer = setTimeout(() => fireReveal(), ms);
-    }
-  }, [fireReveal, urlParams]);
+    if (!b || b.reset) return;
+    const st = revealRef.current;
+    const sig = `${b.balance}|${b.delta}|${b.winner}|${b.bet_side}|${b.bet_amount}`;
+    const now = Date.now();
+    if (sig === st.lastSig && now - st.lastAt < 4000) return; // duplicate delivery
+    st.lastSig = sig; st.lastAt = now;
+    const seq = ++st.seq;
+    st.armedSeq = seq; st.clipSeen = false;
+    if (st.timer) clearTimeout(st.timer);
+    const ms = Number(urlParams?.revealMs) || 22000;  // fallback if event never fires
+    st.timer = setTimeout(() => maybeReveal(seq, "timer"), ms);
+  }, [maybeReveal, urlParams]);
+  const attachContentListeners = useCallback((obj) => {
+    if (!obj || contentAttachedRef.current || typeof obj.on !== "function") return;
+    contentAttachedRef.current = true;
+    ["avatar:content-changed", "content-changed", "media:content-changed"].forEach((evt) => {
+      try {
+        obj.on(evt, (payload) => { logger.warn(`[baccarat] SDK event ${evt}:`, payload); onContentChanged(payload); });
+      } catch (e) { logger.warn(`[baccarat] attach ${evt} failed`, e); }
+    });
+    logger.warn("[baccarat] attached content-changed listeners on Trulience object");
+  }, [onContentChanged]);
 
   // Get the skin type (default to whatsapp)
   const skinType = urlParams.skin || "whatsapp";
@@ -225,18 +245,7 @@ function App() {
             // eventCallbacks prop did not deliver it, so do it here. We also log the
             // full event so the console tells us the exact name/payload the staging
             // SDK actually emits, in case it differs.
-            if (!contentAttachedRef.current && typeof avatarObj.on === "function") {
-              contentAttachedRef.current = true;
-              ["avatar:content-changed", "content-changed", "media:content-changed"].forEach((evt) => {
-                try {
-                  avatarObj.on(evt, (payload) => {
-                    logger.log(`[baccarat] SDK event ${evt}:`, payload);
-                    onContentChanged(payload);
-                  });
-                } catch (e) { logger.warn(`[baccarat] could not attach ${evt}`, e); }
-              });
-              logger.log("[baccarat] attached content-changed listeners on Trulience object");
-            }
+            attachContentListeners(avatarObj);
           }
         }
       }
@@ -265,9 +274,23 @@ function App() {
   // Trulience event handler and the safety-net timer can both call it.
   sendRevealRef.current = () => {
     const send = agoraConnection.getDirectSendRtmMessage && agoraConnection.getDirectSendRtmMessage();
-    if (send) { logger.log("[baccarat] sending [reveal]"); send("[reveal]", true); }
+    if (send) { logger.warn("[baccarat] sending [reveal]"); send("[reveal]", true); }
     else logger.warn("[baccarat] reveal skipped — no direct RTM send available yet");
   };
+
+  // Robust attach: poll for the Trulience runtime object once connected and attach
+  // the content-changed listener (the avatar-streaming event alone proved unreliable).
+  useEffect(() => {
+    if (!isAppConnected) return;
+    let n = 0;
+    const iv = setInterval(() => {
+      n++;
+      const obj = trulienceAvatarRef.current?.getTrulienceObject?.();
+      if (obj) attachContentListeners(obj);
+      if (contentAttachedRef.current || n > 40) clearInterval(iv);
+    }, 500);
+    return () => clearInterval(iv);
+  }, [isAppConnected, attachContentListeners, trulienceAvatarRef]);
 
   
   // Manage content display state and related data

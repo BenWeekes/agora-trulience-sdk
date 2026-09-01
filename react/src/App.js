@@ -119,20 +119,11 @@ function App() {
     if ((cl.includes("deal") || cl.includes("card")) && st.armedSeq !== -1 && !st.clipSeen) {
       st.clipSeen = true;
       if (st.timer) clearTimeout(st.timer);
-      if (st.cardsTimer) clearTimeout(st.cardsTimer);
       const seq = st.armedSeq;
-      // Two-stage croupier narration, anchored to the deal-clip start:
-      //  - cards cue (~14.7s): the four base cards are up -> she calls the hands.
-      //  - result cue (~18.4s): the deciding third card is up -> winner + balance.
-      const cardsOff = Number(urlParams?.revealCardsMs) || 14700;
-      const resultOff = Number(urlParams?.revealOffsetMs) || 18400;
-      st.cardsTimer = setTimeout(() => {
-        if (revealRef.current.armedSeq === seq) {
-          logger.warn("[baccarat] cue [reveal-cards]");
-          bbeacon({ kind: "cue", text: "[reveal-cards]" });
-          sendCueRef.current && sendCueRef.current("[reveal-cards]");
-        }
-      }, cardsOff);
+      // Single one-go call, anchored to the deal-clip start. Fired early enough that
+      // TTS start + speech land while the cards are on the table (they turn up over
+      // ~12.6s-18.3s). Tunable via ?revealOffsetMs=.
+      const resultOff = Number(urlParams?.revealOffsetMs) || 13000;
       st.timer = setTimeout(() => maybeReveal(seq, "deal+offset"), resultOff);
     }
   }, [maybeReveal, urlParams]);

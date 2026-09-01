@@ -5,6 +5,27 @@ import { useAgoraRTM } from './useAgoraRTM';
 import logger from '../utils/logger';
 
 /**
+ * Build an agent request URL that works for both root Lambda Function URLs
+ * (host only → needs `/?`) and path endpoints such as
+ * `…/simple-backend/start-agent` (→ needs `?`, not `start-agent/?`).
+ * Query is a plain object of string values.
+ */
+function buildAgentUrl(endpointBase, query) {
+  const url = new URL(endpointBase);
+  // Strip a trailing slash from real path segments so we don't emit
+  // `…/start-agent/?…`; leave root ("/") alone so it stays `host/?…`.
+  if (url.pathname !== "/" && url.pathname !== "") {
+    url.pathname = url.pathname.replace(/\/+$/, "");
+  }
+  const sp = new URLSearchParams(url.search);
+  Object.entries(query).forEach(([k, v]) => {
+    if (v !== undefined && v !== null) sp.set(k, v);
+  });
+  url.search = sp.toString();
+  return url.toString();
+}
+
+/**
  * Hook that combines Agora RTC and RTM functionality for a complete connection management
  */
 export function useAgoraConnection({
@@ -152,7 +173,7 @@ export function useAgoraConnection({
         logger.log(endpointToUse, "Agent endpoint from config");
       }     
 
-      const endpoint = `${endpointToUse}/?${searchParams.toString()}`;
+      const endpoint = buildAgentUrl(endpointToUse, Object.fromEntries(searchParams.entries()));
       logger.log("Calling agent endpoint:", endpoint);
       
       const response = await fetch(endpoint, {
@@ -260,7 +281,7 @@ export function useAgoraConnection({
     const currentAgentEndpoint = agentEndpointRef.current;
     if (currentAgentEndpoint && agentId && isEndpointConnectedRef.current) {
       try {
-        const endpoint = `${currentAgentEndpoint}/?hangup=true&agent_id=${agentId}`;
+        const endpoint = buildAgentUrl(currentAgentEndpoint, { hangup: "true", agent_id: agentId });
         logger.log("Calling hangup endpoint:", endpoint);
         
         const response = await fetch(endpoint, {

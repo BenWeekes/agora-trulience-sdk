@@ -25,9 +25,13 @@ export const useAppConfig = () => {
     avatarId: urlParams.avatarId ?? process.env.REACT_APP_TRULIENCE_AVATAR_ID,
     trulienceSDK: urlParams.trulienceSdkURL ?? process.env.REACT_APP_TRULIENCE_SDK_URL,
     avatarToken: process.env.REACT_APP_TRULIENCE_AVATAR_TOKEN || null,
+    // Optional override so the Trulience SDK targets a specific (test) media
+    // server instead of the one returned by auth. Consumed via envParams in
+    // AvatarView. Falls back to the value the agent response supplies later.
+    controllerEndpoint: urlParams.controllerEndpoint ?? null,
   }));
 
-  const [controllerEndpoint, setControllerEndpoint] = useState("")
+  const [controllerEndpoint, setControllerEndpoint] = useState(urlParams.controllerEndpoint ?? "")
 
   const derivedChannelName = useMemo(() => {
     if (agoraConfig.channelName === "random") {

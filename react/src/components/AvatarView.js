@@ -58,6 +58,11 @@ export const AvatarView = ({
             // subscribe to its VBA media server (matches the Trulience
             // reference client, which runs VBA avatars with useAgoraVideo:false).
             useAgoraVideo: false,
+            // Optional override to point the SDK at a specific (test) media
+            // server. Only sent when provided via ?controllerEndpoint=…
+            ...(trulienceConfig.controllerEndpoint
+              ? { controllerEndpoint: trulienceConfig.controllerEndpoint }
+              : {}),
           }}
         />
       </div>

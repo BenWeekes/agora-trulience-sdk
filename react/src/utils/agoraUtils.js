@@ -34,6 +34,7 @@ export const getParamsFromUrl = () => {
     const continueParam = urlParams.get("continue");
     const continueDelayParam = urlParams.get("continueDelay");
     const endpointParam = urlParams.get("endpoint");
+    const controllerEndpointParam = urlParams.get("controllerEndpoint");
     const purechatParam = urlParams.get("purechat");
     const skinParam = urlParams.get("skin");
     const ringtone = urlParams.get("ringtone");
@@ -136,6 +137,7 @@ export const getParamsFromUrl = () => {
       avatarOverlayBottom,
       avatarOverlayRight,
       endpoint: endpointParam || null,
+      controllerEndpoint: controllerEndpointParam || null,
       ringtone: ringtone !== "false",
       autoconnect: autoconnectParam === "true" || autoconnectParam === "1",
       kiosk: kioskParam === "true" || kioskParam === "1"
@@ -157,6 +159,7 @@ export const getParamsFromUrl = () => {
     contentURL: null,
     contentALT: null,
     endpoint: null,
+    controllerEndpoint: null,
     autoconnect: false,
     kiosk: false
   };

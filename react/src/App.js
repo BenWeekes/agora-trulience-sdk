@@ -112,16 +112,16 @@ function App() {
     const st = revealRef.current;
     logger.warn("[baccarat] content-changed:", c, "armed:", st.armedSeq !== -1, "clipSeen:", st.clipSeen);
     bbeacon({ kind: "content-changed", content: c, armed: st.armedSeq !== -1, clipSeen: st.clipSeen });
-    // Deal clip started -> remember it so the return to idle triggers the reveal.
-    if (cl.includes("deal") || cl.includes("card")) { st.clipSeen = true; return; }
-    // Any non-deal content while a deal is armed: fire the reveal if we saw the deal
-    // clip, OR enough time has passed since the deal that the clip must have finished
-    // (covers a clip whose content tag is not literally "deal").
-    if (st.armedSeq !== -1) {
-      const elapsed = Date.now() - st.lastAt;
-      if (st.clipSeen || elapsed >= (Number(urlParams?.revealMinMs) || 6000)) {
-        maybeReveal(st.armedSeq, `content:${c}`);
-      }
+    // The deal clip fires content="deal" at its START and then HOLDS it for ~30s
+    // (it deals+reveals+lingers), so we don't wait for the return to idle — that is
+    // too late. Instead anchor to the deal-start and reveal after a calibrated offset
+    // (cards are turned up ~20s into the clip).
+    if ((cl.includes("deal") || cl.includes("card")) && st.armedSeq !== -1 && !st.clipSeen) {
+      st.clipSeen = true;
+      if (st.timer) clearTimeout(st.timer);
+      const off = Number(urlParams?.revealOffsetMs) || 18000;
+      const seq = st.armedSeq;
+      st.timer = setTimeout(() => maybeReveal(seq, "deal+offset"), off);
     }
   }, [maybeReveal, urlParams]);
   const handleBaccaratBalance = useCallback((b) => {
@@ -136,13 +136,15 @@ function App() {
     st.armedSeq = seq; st.clipSeen = false;
     bbeacon({ kind: "deal-armed", seq, winner: b.winner, delta: b.delta, balance: b.balance });
     if (st.timer) clearTimeout(st.timer);
-    const ms = Number(urlParams?.revealMs) || 22000;  // fallback if event never fires
+    // Ultimate fallback if the "deal" content event never arrives (deal-start anchor
+    // in onContentChanged normally supersedes this).
+    const ms = Number(urlParams?.revealMs) || 30000;
     st.timer = setTimeout(() => maybeReveal(seq, "timer"), ms);
   }, [maybeReveal, urlParams]);
   const attachContentListeners = useCallback((obj) => {
     if (!obj || contentAttachedRef.current || typeof obj.on !== "function") return;
     contentAttachedRef.current = true;
-    ["avatar:content-changed", "content-changed", "media:content-changed"].forEach((evt) => {
+    ["avatar:content-changed"].forEach((evt) => {
       try {
         obj.on(evt, (payload) => { logger.warn(`[baccarat] SDK event ${evt}:`, payload); onContentChanged(payload); });
       } catch (e) { logger.warn(`[baccarat] attach ${evt} failed`, e); }
@@ -229,11 +231,8 @@ function App() {
       "auth-success": (data) => {
         setControllerEndpoint(data.agoraDetails?.controllerEndpoint)
       },
-      // Baccarat reveal trigger — registered under a few candidate keys since the
-      // SDK's exact event name may vary; whichever fires drives onContentChanged.
-      "avatar:content-changed": onContentChanged,
-      "content-changed": onContentChanged,
-      "avatar-content-changed": onContentChanged,
+      // (content-changed is attached directly on the Trulience object via .on(),
+      // not through eventCallbacks — the wrapper prop did not deliver it.)
       "avatar-status-update": (data) => {
         agoraConnection.handleContinueParamOnAvatarStatus(data)
       },
@@ -300,6 +299,10 @@ function App() {
   // the agent (skipHistory) so the dealer announces the result. Kept in a ref so the
   // Trulience event handler and the safety-net timer can both call it.
   sendRevealRef.current = () => {
+    const st = revealRef.current;
+    const now = Date.now();
+    if (st.lastSentAt && now - st.lastSentAt < 8000) { logger.warn("[baccarat] reveal send deduped"); return; }
+    st.lastSentAt = now;
     const send = agoraConnection.getDirectSendRtmMessage && agoraConnection.getDirectSendRtmMessage();
     if (send) { logger.warn("[baccarat] sending [reveal]"); send("[reveal]", true); }
     else logger.warn("[baccarat] reveal skipped — no direct RTM send available yet");

@@ -87,9 +87,9 @@ function App() {
   // Reveal coordination. A deal (baccarat.balance) ARMS a pending reveal; the
   // avatar:content-changed event fires it the moment the deal clip finishes turning
   // the cards (content leaves 'deal' -> back to idle 'speech'), with a timer as a
-  // safety net if the event never arrives. sendRevealRef is wired once the agora
+  // safety net if the event never arrives. sendCueRef is wired once the agora
   // connection exists (below).
-  const sendRevealRef = useRef(null);
+  const sendCueRef = useRef(null);
   const contentAttachedRef = useRef(false);
   // One reveal per deal. Each non-duplicate baccarat.balance ARMS a seq; whichever
   // fires first — the avatar:content-changed event (deal clip -> idle) or the timer
@@ -103,7 +103,7 @@ function App() {
     if (st.timer) { clearTimeout(st.timer); st.timer = null; }
     logger.warn("[baccarat] firing reveal via", source);
     bbeacon({ kind: "reveal", source });
-    try { sendRevealRef.current && sendRevealRef.current(); } catch (e) { logger.warn("[baccarat] reveal err", e); }
+    try { sendCueRef.current && sendCueRef.current("[reveal]"); } catch (e) { logger.warn("[baccarat] reveal err", e); }
   }, []);
   const onContentChanged = useCallback((evt) => {
     const content = evt && evt.content !== undefined ? evt.content : evt;
@@ -119,9 +119,21 @@ function App() {
     if ((cl.includes("deal") || cl.includes("card")) && st.armedSeq !== -1 && !st.clipSeen) {
       st.clipSeen = true;
       if (st.timer) clearTimeout(st.timer);
-      const off = Number(urlParams?.revealOffsetMs) || 18000;
+      if (st.cardsTimer) clearTimeout(st.cardsTimer);
       const seq = st.armedSeq;
-      st.timer = setTimeout(() => maybeReveal(seq, "deal+offset"), off);
+      // Two-stage croupier narration, anchored to the deal-clip start:
+      //  - cards cue (~14.7s): the four base cards are up -> she calls the hands.
+      //  - result cue (~18.4s): the deciding third card is up -> winner + balance.
+      const cardsOff = Number(urlParams?.revealCardsMs) || 14700;
+      const resultOff = Number(urlParams?.revealOffsetMs) || 18400;
+      st.cardsTimer = setTimeout(() => {
+        if (revealRef.current.armedSeq === seq) {
+          logger.warn("[baccarat] cue [reveal-cards]");
+          bbeacon({ kind: "cue", text: "[reveal-cards]" });
+          sendCueRef.current && sendCueRef.current("[reveal-cards]");
+        }
+      }, cardsOff);
+      st.timer = setTimeout(() => maybeReveal(seq, "deal+offset"), resultOff);
     }
   }, [maybeReveal, urlParams]);
   const handleBaccaratBalance = useCallback((b) => {
@@ -298,14 +310,15 @@ function App() {
   // Wire the reveal sender now that the RTM connection exists. Sends "[reveal]" to
   // the agent (skipHistory) so the dealer announces the result. Kept in a ref so the
   // Trulience event handler and the safety-net timer can both call it.
-  sendRevealRef.current = () => {
+  sendCueRef.current = (text) => {
     const st = revealRef.current;
     const now = Date.now();
-    if (st.lastSentAt && now - st.lastSentAt < 8000) { logger.warn("[baccarat] reveal send deduped"); return; }
-    st.lastSentAt = now;
+    st.lastSent = st.lastSent || {};
+    if (st.lastSent[text] && now - st.lastSent[text] < 8000) { logger.warn("[baccarat] cue deduped", text); return; }
+    st.lastSent[text] = now;
     const send = agoraConnection.getDirectSendRtmMessage && agoraConnection.getDirectSendRtmMessage();
-    if (send) { logger.warn("[baccarat] sending [reveal]"); send("[reveal]", true); }
-    else logger.warn("[baccarat] reveal skipped — no direct RTM send available yet");
+    if (send) { logger.warn("[baccarat] sending", text); bbeacon({ kind: "send", text }); send(text, true); }
+    else logger.warn("[baccarat] send skipped — no direct RTM send", text);
   };
 
   // Robust attach: poll for the Trulience runtime object once connected and attach

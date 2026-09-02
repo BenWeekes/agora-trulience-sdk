@@ -64,7 +64,8 @@ export const RtmChatPanel = ({
   registerDirectSend,
   urlParams,
   getMessageChannelName,
-  onBaccaratBalance
+  onBaccaratBalance,
+  onBaccaratDeal
 }) => {
   const [rtmInputText, setRtmInputText] = useState("");
   const [liveSubtitles, setLiveSubtitles] = useState([]);
@@ -244,6 +245,11 @@ export const RtmChatPanel = ({
           try {
             const parsedMsg = JSON.parse(message);
 
+            // Baccarat: dealer bot tells the client to play the deal clip directly.
+            if (parsedMsg && parsedMsg.object === "baccarat.deal") {
+              if (onBaccaratDeal) onBaccaratDeal(parsedMsg.param);
+              return;
+            }
             // Baccarat balance updates from the dealer bot — forward to the player bar.
             // Reveal timing is handled in App (driven by avatar:content-changed).
             if (parsedMsg && parsedMsg.object === "baccarat.balance") {
@@ -404,7 +410,7 @@ export const RtmChatPanel = ({
         logger.error("Error processing RTM message:", error);
       }
     },
-    [agoraConfig.uid, processMessage, urlParams, isConnectInitiated, onBaccaratBalance, directSendMessage]
+    [agoraConfig.uid, processMessage, urlParams, isConnectInitiated, onBaccaratBalance, onBaccaratDeal, directSendMessage]
   );
 
   // Initialize MessageEngine for subtitles with message processor

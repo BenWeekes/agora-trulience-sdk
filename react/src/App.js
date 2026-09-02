@@ -312,6 +312,28 @@ function App() {
     else logger.warn("[baccarat] send skipped — no direct RTM send", text);
   };
 
+  // Play the deal clip when the MCP publishes baccarat.deal. This is deterministic —
+  // the client drives the avatar's deal scene directly instead of depending on the
+  // LLM echoing the {<trl-scene .../>} tag (which grok did unreliably). Deduped
+  // against the double RTM delivery.
+  const onBaccaratDeal = useCallback((param) => {
+    if (!param) return;
+    const st = revealRef.current;
+    const now = Date.now();
+    if (st.lastDealParam === param && now - (st.lastDealAt || 0) < 5000) return; // dup
+    st.lastDealParam = param; st.lastDealAt = now;
+    const obj = trulienceAvatarRef.current?.getTrulienceObject?.();
+    if (obj && typeof obj.sendMessageToAvatar === "function") {
+      const tag = `<trl-scene content="deal" param="${param}"/>`;
+      logger.warn("[baccarat] playing deal clip:", tag);
+      bbeacon({ kind: "play-deal", param });
+      obj.sendMessageToAvatar(tag);
+    } else {
+      logger.warn("[baccarat] cannot play deal — no avatar object");
+      bbeacon({ kind: "play-deal-failed", param });
+    }
+  }, [trulienceAvatarRef]);
+
   // Robust attach: poll for the Trulience runtime object once connected and attach
   // the content-changed listener (the avatar-streaming event alone proved unreliable).
   useEffect(() => {
@@ -660,6 +682,7 @@ function App() {
         {/* RTM Chat Panel - always visible unless in fullscreen mode */}
         <RtmChatPanel
           onBaccaratBalance={handleBaccaratBalance}
+          onBaccaratDeal={onBaccaratDeal}
           rtmClient={agoraConnection.rtmClient}
           rtmMessages={agoraConnection.rtmMessages}
           rtmJoined={connectionState.rtm.connected}

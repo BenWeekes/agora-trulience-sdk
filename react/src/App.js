@@ -103,10 +103,12 @@ function App() {
     if (st.timer) { clearTimeout(st.timer); st.timer = null; }
     logger.warn("[baccarat] firing reveal via", source);
     bbeacon({ kind: "reveal", source });
-    // Update the on-screen balance NOW (in sync with her spoken result), not at deal
-    // time — otherwise the bar shows the outcome before the cards are revealed.
-    if (st.pendingBalance) { setBalanceInfo(st.pendingBalance); st.pendingBalance = null; }
     try { sendCueRef.current && sendCueRef.current("[reveal]"); } catch (e) { logger.warn("[baccarat] reveal err", e); }
+    // Update the bar to the RESULT (winner glow + new balance) only AFTER the deciding
+    // card turns over — measured at ~3s after the reveal cue — so the board never
+    // shows the outcome early.
+    const pb = st.pendingBalance; st.pendingBalance = null;
+    if (pb) setTimeout(() => setBalanceInfo(pb), 3500);
   }, []);
   const onContentChanged = useCallback((evt) => {
     const content = evt && evt.content !== undefined ? evt.content : evt;
@@ -138,7 +140,14 @@ function App() {
     const now = Date.now();
     if (sig === st.lastSig && now - st.lastAt < 4000) return; // duplicate delivery
     st.lastSig = sig; st.lastAt = now;
-    st.pendingBalance = b;   // shown on the bar at reveal time (avoids spoiling)
+    st.pendingBalance = b;   // full result — applied to the bar after the cards turn over
+    // Show the player's chosen side on the bar IMMEDIATELY (keep the current balance;
+    // no winner glow yet — the result lands after the deciding card).
+    setBalanceInfo((prev) => ({
+      balance: (prev && prev.balance != null) ? prev.balance : 100,
+      currency: b.currency || (prev && prev.currency) || "USD",
+      bet_side: b.bet_side, winner: null, delta: null,
+    }));
     const seq = ++st.seq;
     st.armedSeq = seq; st.clipSeen = false;
     bbeacon({ kind: "deal-armed", seq, winner: b.winner, delta: b.delta, balance: b.balance });

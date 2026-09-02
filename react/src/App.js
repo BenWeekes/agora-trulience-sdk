@@ -463,6 +463,12 @@ function App() {
 
   // Connect Function for normal mode
   const connectAgoraTrulience = useCallback(async () => {
+    // Fresh session: clear any balance/reveal state left over from a previous game in
+    // the same page load (otherwise the bar shows the old balance while the new MCP
+    // session starts fresh at 100).
+    setBalanceInfo(null);
+    if (revealRef.current.timer) clearTimeout(revealRef.current.timer);
+    revealRef.current = { seq: 0, armedSeq: -1, clipSeen: false, lastSig: "", lastAt: 0, timer: null };
     // Set app connected state immediately to show the avatar UI
     updateConnectionState(ConnectionState.APP_CONNECT_INITIATED);
     

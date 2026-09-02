@@ -103,6 +103,9 @@ function App() {
     if (st.timer) { clearTimeout(st.timer); st.timer = null; }
     logger.warn("[baccarat] firing reveal via", source);
     bbeacon({ kind: "reveal", source });
+    // Update the on-screen balance NOW (in sync with her spoken result), not at deal
+    // time — otherwise the bar shows the outcome before the cards are revealed.
+    if (st.pendingBalance) { setBalanceInfo(st.pendingBalance); st.pendingBalance = null; }
     try { sendCueRef.current && sendCueRef.current("[reveal]"); } catch (e) { logger.warn("[baccarat] reveal err", e); }
   }, []);
   const onContentChanged = useCallback((evt) => {
@@ -128,13 +131,14 @@ function App() {
     }
   }, [maybeReveal, urlParams]);
   const handleBaccaratBalance = useCallback((b) => {
-    setBalanceInfo(b);
-    if (!b || b.reset) return;
+    if (!b) return;
+    if (b.reset) { setBalanceInfo(b); return; }
     const st = revealRef.current;
     const sig = `${b.balance}|${b.delta}|${b.winner}|${b.bet_side}|${b.bet_amount}`;
     const now = Date.now();
     if (sig === st.lastSig && now - st.lastAt < 4000) return; // duplicate delivery
     st.lastSig = sig; st.lastAt = now;
+    st.pendingBalance = b;   // shown on the bar at reveal time (avoids spoiling)
     const seq = ++st.seq;
     st.armedSeq = seq; st.clipSeen = false;
     bbeacon({ kind: "deal-armed", seq, winner: b.winner, delta: b.delta, balance: b.balance });

@@ -146,7 +146,7 @@ function App() {
     setBalanceInfo((prev) => ({
       balance: (prev && prev.balance != null) ? prev.balance : 100,
       currency: b.currency || (prev && prev.currency) || "USD",
-      bet_side: b.bet_side, winner: null, delta: null,
+      bet_side: b.bet_side, bet_amount: b.bet_amount, winner: null, delta: null,
     }));
     const seq = ++st.seq;
     st.armedSeq = seq; st.clipSeen = false;

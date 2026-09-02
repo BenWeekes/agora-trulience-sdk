@@ -10,6 +10,7 @@ export function PlayerBar({ info }) {
   const sym = currency === "USD" ? "$" : "";
   const balance = info?.balance != null ? info.balance : 100;
   const betSide = info?.bet_side;
+  const betAmount = info?.bet_amount;
   const winner = info?.winner;
   const delta = info?.delta;
 
@@ -18,11 +19,18 @@ export function PlayerBar({ info }) {
     (betSide === side ? " pb-bet" : "") +
     (winner === side ? " pb-win" : "");
 
+  const betChip = (side) =>
+    betSide === side ? (
+      <span className="pb-chip">
+        {betAmount != null ? `YOUR BET ${sym}${betAmount}` : "YOUR BET"}
+      </span>
+    ) : null;
+
   return (
     <div className="player-bar">
       <div className={sideClass("player")}>
         <span className="pb-side-label">PLAYER</span>
-        {betSide === "player" && <span className="pb-chip">YOUR BET</span>}
+        {betChip("player")}
       </div>
 
       <div className="pb-center">
@@ -38,7 +46,7 @@ export function PlayerBar({ info }) {
 
       <div className={sideClass("banker")}>
         <span className="pb-side-label">BANKER</span>
-        {betSide === "banker" && <span className="pb-chip">YOUR BET</span>}
+        {betChip("banker")}
       </div>
     </div>
   );
